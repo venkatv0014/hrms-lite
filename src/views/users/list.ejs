@@ -1,0 +1,129 @@
+<section class="page-head">
+  <h1>Users</h1>
+</section>
+
+<% if (pending.length > 0) { %>
+<div class="card">
+  <div class="card-head"><h2>Waiting for approval</h2><span class="badge badge-warning"><%= pending.length %></span></div>
+  <ul class="plain-list">
+    <% pending.forEach(function (row) { %>
+      <li>
+        <div class="grow"><strong><%= row.full_name %></strong><small>@<%= row.username %> · asked for <%= roleLabels[row.role] %> · <%= row.created_at %></small></div>
+        <form method="post" action="/users/<%= row.id %>/approve" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <select name="role" aria-label="Role for <%= row.username %>">
+            <% roles.forEach(function (role) { %>
+              <option value="<%= role %>"<%= row.role === role ? ' selected' : '' %>><%= roleLabels[role] %></option>
+            <% }) %>
+          </select>
+          <button class="btn btn-small btn-primary" type="submit">Approve</button>
+        </form>
+        <form method="post" action="/users/<%= row.id %>/reject" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn btn-small btn-danger" type="submit">Reject</button>
+        </form>
+      </li>
+    <% }) %>
+  </ul>
+</div>
+<% } %>
+
+<div class="card">
+  <h2>Add a user</h2>
+  <form method="post" action="/users">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-grid">
+      <div class="field">
+        <label for="new-username">Username</label>
+        <input id="new-username" name="username" value="<%= values.username || '' %>" autocomplete="off" minlength="3" maxlength="32" required>
+        <span class="hint">Letters, numbers, dot, underscore or hyphen.</span>
+      </div>
+      <div class="field">
+        <label for="new-full-name">Full name</label>
+        <input id="new-full-name" name="full_name" value="<%= values.full_name || '' %>" autocomplete="off" maxlength="100" required>
+      </div>
+      <div class="field">
+        <label for="new-role">Role</label>
+        <select id="new-role" name="role" required>
+          <% roles.forEach(function (role) { %>
+            <option value="<%= role %>"<%= values.role === role ? ' selected' : '' %>><%= roleLabels[role] %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="new-password">Temporary password</label>
+        <input id="new-password" type="password" name="password" autocomplete="new-password" minlength="10" maxlength="200" required>
+        <span class="hint">At least 10 characters. The user must change it at first sign-in.</span>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Create user</button>
+    </div>
+  </form>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>User</th>
+        <th>Role</th>
+        <th>Status</th>
+        <th>Last sign-in</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% users.forEach(function (row) { %>
+        <tr>
+          <td>
+            <strong><%= row.username %></strong>
+            <div class="muted"><%= row.full_name %></div>
+          </td>
+          <td>
+            <% if (row.id === user.id) { %>
+              <%= roleLabels[row.role] %> <span class="muted">(you)</span>
+            <% } else if (row.role === 'owner' && user.role !== 'owner') { %>
+              <%= roleLabels[row.role] %>
+            <% } else { %>
+              <form method="post" action="/users/<%= row.id %>/role" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <select name="role" aria-label="Role for <%= row.username %>">
+                  <% roles.forEach(function (role) { %>
+                    <option value="<%= role %>"<%= row.role === role ? ' selected' : '' %>><%= roleLabels[role] %></option>
+                  <% }) %>
+                </select>
+                <button class="btn btn-small" type="submit">Save</button>
+              </form>
+            <% } %>
+          </td>
+          <td>
+            <span class="badge <%= row.is_active ? 'badge-success' : 'badge-muted' %>"><%= row.is_active ? 'Active' : 'Disabled' %></span>
+          </td>
+          <td class="muted nowrap"><%= row.last_login_at || 'Never' %></td>
+          <td>
+            <% if (row.role === 'owner' && user.role !== 'owner') { %>
+              <span class="muted">Only a Director can manage this account.</span>
+            <% } else { %>
+            <div class="stack">
+              <form method="post" action="/users/<%= row.id %>/password" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <input type="password" name="password" placeholder="New temporary password"
+                       aria-label="New temporary password for <%= row.username %>"
+                       autocomplete="new-password" minlength="10" maxlength="200" required>
+                <button class="btn btn-small" type="submit">Reset password</button>
+              </form>
+              <% if (row.id !== user.id) { %>
+                <form method="post" action="/users/<%= row.id %>/<%= row.is_active ? 'disable' : 'enable' %>" class="inline-form">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button class="btn btn-small<%= row.is_active ? ' btn-danger' : '' %>" type="submit"><%= row.is_active ? 'Disable' : 'Enable' %></button>
+                </form>
+              <% } %>
+            </div>
+            <% } %>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>

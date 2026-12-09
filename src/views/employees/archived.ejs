@@ -1,0 +1,44 @@
+<section class="page-head">
+  <h1>Archived employees</h1>
+  <div class="actions">
+    <a class="btn" href="/employees">Back to employees</a>
+  </div>
+</section>
+
+<p class="muted">Archived employees never appear in the active directory or attendance entry. Their history is kept.</p>
+
+<% if (archived.length === 0) { %>
+  <div class="card empty">No archived employees.</div>
+<% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Employee name</th>
+          <th>Employee ID</th>
+          <th>Designation</th>
+          <th>Archived</th>
+          <th class="num">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% archived.forEach(function (row) { %>
+          <tr>
+            <td><strong><%= row.name %></strong></td>
+            <td class="nowrap"><%= row.empCode %></td>
+            <td><%= row.designation %></td>
+            <td class="muted nowrap"><%= row.archivedAt || '—' %></td>
+            <td>
+              <form method="post" action="/employees/<%= row.id %>/restore">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <div class="row-actions">
+                  <button class="btn btn-small" type="submit">Restore</button>
+                </div>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } %>

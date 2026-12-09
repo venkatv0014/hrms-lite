@@ -1,0 +1,9 @@
+<%
+  var dayTarget = month + '-01';
+  if (typeof date !== 'undefined' && date && date.slice(0, 7) === month) dayTarget = date;
+  else if (typeof today !== 'undefined' && today && today.slice(0, 7) === month) dayTarget = today;
+%>
+<nav class="tabs" aria-label="Attendance views">
+  <a class="tab<%= tab === 'month' ? ' is-active' : '' %>" href="/attendance?month=<%= month %>">Month calendar</a>
+  <a class="tab<%= tab === 'day' ? ' is-active' : '' %>" href="/attendance/day?date=<%= dayTarget %>">Daily sheet</a>
+</nav>

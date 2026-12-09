@@ -1,0 +1,163 @@
+<%
+  var r = row.result;
+  var emp = row.employee;
+  var pfLine = emp.pfEnabled || r.pfDeductionPaise > 0;
+  var kindOf = function (day) {
+    if (day.status === 'present') return day.otHalfUnits === 2 ? 'ot-full' : (day.otHalfUnits === 1 ? 'ot-half' : 'present');
+    if (day.status === 'leave') return 'leave';
+    if (day.status === 'half_day') return 'half';
+    if (day.status === 'holiday') return 'holiday';
+    if (day.status === 'weekly_off') return 'weekly-off';
+    return day.weeklyOff ? 'weekly-off' : 'unmarked';
+  };
+  var kindText = { present: 'P', leave: 'L', half: 'H', 'ot-half': 'OH', 'ot-full': 'OF', 'weekly-off': 'W', holiday: 'D', unmarked: '—' };
+%>
+<div class="crumbs">
+  <a href="/payroll">Payroll</a> <span>›</span>
+  <a href="/payroll/<%= month %>"><%= monthText %></a> <span>›</span>
+  <span><%= emp.name %></span>
+</div>
+
+<div class="editor-head">
+  <div class="editor-who">
+    <span class="avatar" aria-hidden="true"><%= emp.name.split(' ').slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toUpperCase() %></span>
+    <div>
+      <h1><%= emp.name %></h1>
+      <p class="muted">
+        <%= emp.empCode %> · <%= emp.designation %> ·
+        <% if (payroll.finalized) { %><span class="badge badge-final">Finalized</span><% } else { %><span class="badge">Draft</span><% } %>
+        <% if (emp.pfEnabled) { %> <span class="badge badge-success">PF <%= emp.pfNumber %></span><% } %>
+      </p>
+    </div>
+  </div>
+  <div class="pager">
+    <% if (detail.previous) { %><a class="btn btn-small" href="/payroll/<%= month %>/employee/<%= detail.previous.id %>">‹ <%= detail.previous.name %></a><% } %>
+    <span><%= detail.position %> of <%= payroll.rows.length %></span>
+    <% if (detail.next) { %><a class="btn btn-small" href="/payroll/<%= month %>/employee/<%= detail.next.id %>"><%= detail.next.name %> ›</a><% } %>
+  </div>
+</div>
+
+<% if (payroll.finalized) { %>
+  <div class="alert alert-info" role="status">
+    <%= monthText %> is finalized, so these figures are read-only. Ask the Director to unlock the month to change them.
+  </div>
+<% } %>
+<% if (row.input.unmarkedDays > 0) { %>
+  <div class="alert alert-warning" role="status">
+    <%= row.input.unmarkedDays %> working day(s) have no attendance.
+    <a href="/attendance/employee/<%= emp.id %>?month=<%= month %>">Mark them</a> so pay is correct.
+  </div>
+<% } %>
+
+<div class="editor-layout">
+  <div>
+    <section class="card">
+      <div class="card-head">
+        <h2>Adjustments</h2>
+        <span class="muted">Bonus, incentive and other deduction for <%= monthText %></span>
+      </div>
+      <form method="post" action="/payroll/<%= month %>/items/<%= emp.id %>">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="form-grid">
+          <div class="field">
+            <label for="bonus">Bonus</label>
+            <div class="input-prefix"><span>₹</span><input id="bonus" name="bonus" inputmode="decimal" value="<%= values.bonus %>"<%= canAdjust ? '' : ' disabled' %> data-select-on-focus></div>
+          </div>
+          <div class="field">
+            <label for="incentive">Incentive</label>
+            <div class="input-prefix"><span>₹</span><input id="incentive" name="incentive" inputmode="decimal" value="<%= values.incentive %>"<%= canAdjust ? '' : ' disabled' %> data-select-on-focus></div>
+          </div>
+          <div class="field">
+            <label for="other_deduction">Other deduction</label>
+            <div class="input-prefix"><span>₹</span><input id="other_deduction" name="other_deduction" inputmode="decimal" value="<%= values.other_deduction %>"<%= canAdjust ? '' : ' disabled' %> data-select-on-focus></div>
+          </div>
+          <div class="field">
+            <label for="note">Note (printed on the payslip)</label>
+            <input id="note" name="note" maxlength="200" value="<%= values.note %>" placeholder="e.g. Festival bonus"<%= canAdjust ? '' : ' disabled' %>>
+          </div>
+        </div>
+        <% if (canAdjust) { %>
+          <div class="form-actions">
+            <% if (detail.next) { %><button class="btn" type="submit" name="after" value="next">Save &amp; next employee</button><% } %>
+            <button class="btn" type="submit" name="after" value="list">Save &amp; back to list</button>
+            <button class="btn btn-primary" type="submit" name="after" value="stay">Save</button>
+          </div>
+        <% } %>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Attendance</h2>
+        <a href="/attendance/employee/<%= emp.id %>?month=<%= month %>">Open calendar</a>
+      </div>
+      <div class="mini-stats">
+        <div class="mini-stat"><b><%= r.workedDaysText %></b><span>Days worked</span></div>
+        <div class="mini-stat"><b><%= r.leaveDays %></b><span>Leave days</span></div>
+        <div class="mini-stat"><b><%= r.halfDayCount %></b><span>Half days</span></div>
+        <div class="mini-stat"><b><%= r.otDaysText %></b><span>Overtime days</span></div>
+      </div>
+      <div class="day-strip" aria-label="Attendance by day">
+        <% detail.days.forEach(function (day) { var k = kindOf(day); %>
+          <div class="day-pill kind-<%= k %>" title="<%= day.date %>"><b><%= day.day %></b><%= kindText[k] %></div>
+        <% }) %>
+      </div>
+      <% if (r.notCoveredDays > 0) { %>
+        <p class="hint">Not covered (before joining or after leaving): <%= r.notCoveredDays %> day(s), treated as unpaid.</p>
+      <% } %>
+    </section>
+  </div>
+
+  <div>
+    <section class="card">
+      <div class="card-head">
+        <h2>Pay breakdown</h2>
+        <span class="muted"><%= r.daysInMonth %> days · rate ÷ <%= r.basisDays %></span>
+      </div>
+      <table class="ledger">
+        <tbody>
+          <tr class="sub"><td colspan="2"><strong>Earnings</strong></td></tr>
+          <tr><td>Basic salary</td><td><%= formatINR(r.basicPaise) %></td></tr>
+          <% if (r.extraDayPayPaise > 0) { %><tr><td>Extra day pay</td><td><%= formatINR(r.extraDayPayPaise) %></td></tr><% } %>
+          <tr><td>Overtime pay</td><td><%= formatINR(r.otPayPaise) %></td></tr>
+          <tr><td>Bonus</td><td><%= formatINR(r.bonusPaise) %></td></tr>
+          <tr><td>Incentive</td><td><%= formatINR(r.incentivePaise) %></td></tr>
+          <tr class="total"><td>Total earnings</td><td><%= formatINR(r.totalEarningsPaise) %></td></tr>
+          <tr class="sub"><td colspan="2"><strong>Deductions</strong></td></tr>
+          <tr><td>Leave deduction (<%= r.unpaidLeaveDays %> unpaid leave, <%= r.halfDayCount %> half)</td><td><%= formatINR(r.leaveDeductionPaise) %></td></tr>
+          <tr><td>Sunday pay cut (<%= r.sundayCutDays || 0 %>)</td><td><%= formatINR(r.sundayDeductionPaise || 0) %></td></tr>
+          <% if (pfLine) { %><tr><td>Provident Fund (PF)</td><td><%= formatINR(r.pfDeductionPaise || 0) %></td></tr><% } %>
+          <tr><td>Other deduction</td><td><%= formatINR(r.otherDeductionPaise) %></td></tr>
+          <tr class="total"><td>Total deductions</td><td><%= formatINR(r.totalDeductionsPaise) %></td></tr>
+        </tbody>
+      </table>
+      <div class="net-box<%= r.netPaise < 0 ? ' is-negative' : '' %>">
+        <div><small>Net pay</small><strong><%= formatINR(r.netPaise) %></strong></div>
+        <% if (r.netPaise < 0) { %><span>Negative: fix before finalizing</span><% } %>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Payslips</h2></div>
+      <% if (payslips.length === 0) { %>
+        <p class="muted">No payslip has been generated for this month yet.</p>
+      <% } else { %>
+        <ul class="plain-list">
+          <% payslips.forEach(function (slip) { %>
+            <li>
+              <div class="grow"><strong><%= slip.payslipNo %></strong><small>Version <%= slip.version %></small></div>
+              <a class="btn btn-small" href="/payslips/<%= slip.id %>/pdf">Download PDF</a>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+      <% if (canGenerate) { %>
+        <form method="post" action="/payroll/<%= month %>/items/<%= emp.id %>/payslip" class="form-actions">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input type="hidden" name="after" value="editor">
+          <button class="btn btn-primary" type="submit"><%= payslips.length ? 'Generate new version' : 'Generate payslip' %></button>
+        </form>
+      <% } %>
+    </section>
+  </div>
+</div>

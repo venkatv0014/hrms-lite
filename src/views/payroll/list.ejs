@@ -1,0 +1,189 @@
+<%
+  var sum = function (key) { return rows.reduce(function (total, row) { return total + (row.result[key] || 0); }, 0); };
+  var leaveCut = function (r) { return (r.leaveDeductionPaise || 0) + (r.sundayDeductionPaise || 0); };
+  var totalLeaveCut = rows.reduce(function (total, row) { return total + leaveCut(row.result); }, 0);
+  var valueOf = function (id, key, fallback) {
+    return formValues && formValues[id] && formValues[id][key] !== undefined ? formValues[id][key] : fallback;
+  };
+%>
+<section class="page-head">
+  <div>
+    <h1>Payroll · <%= monthText %></h1>
+    <p class="muted">
+      <% if (payroll.finalized) { %>
+        <span class="badge badge-final">Finalized</span><% if (payroll.payDate) { %> · Pay date <strong><%= payroll.payDate %></strong><% } %>
+      <% } else { %>
+        <span class="badge">Draft</span>
+      <% } %>
+    </p>
+  </div>
+</section>
+
+<form method="get" action="/payroll" class="search-form">
+  <label class="sr-only" for="month">Month</label>
+  <input id="month" type="month" name="month" value="<%= month %>" required>
+  <button class="btn btn-primary" type="submit">Open</button>
+  <a class="btn" href="/payroll/<%= current %>">This month</a>
+  <a class="btn" href="/payroll/<%= previous %>">Last month</a>
+</form>
+
+<% if (payroll.unmarkedTotal > 0) { %>
+  <div class="alert alert-warning" role="status">
+    <strong><%= payroll.unmarkedTotal %></strong> working day(s) have no attendance yet.
+    <a href="/attendance?month=<%= month %>">Mark them</a> before finalizing.
+  </div>
+<% } %>
+<% if (payroll.negativeTotal > 0) { %>
+  <div class="alert alert-danger" role="alert"><strong><%= payroll.negativeTotal %></strong> employee(s) have negative net pay.</div>
+<% } %>
+
+<div class="stat-grid cols-3">
+  <div class="stat stat-info"><p class="stat-label">Employees</p><p class="stat-value"><%= rows.length %></p></div>
+  <div class="stat stat-warning"><p class="stat-label">Salary pending</p><p class="stat-value"><%= pending %></p></div>
+  <div class="stat stat-success"><p class="stat-label">Processed</p><p class="stat-value"><%= processed %></p></div>
+</div>
+
+<% if (rows.length === 0) { %>
+  <div class="card empty">No employees are eligible for this month. Add employees or choose another month.</div>
+<% } else { %>
+  <% var selectable = (canAdjust || canGenerate) && !editing; %>
+  <% if (selectable) { %>
+    <form id="select-form" method="post" action="/payroll/<%= month %>/select" class="toolbar">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <% if (canAdjust) { %><button class="btn btn-primary" type="submit" name="action" value="edit" data-needs-selection>Edit selected</button><% } %>
+      <% if (canGenerate) { %><button class="btn" type="submit" name="action" value="payslips" data-needs-selection>Generate payslips</button><% } %>
+      <span class="muted"><span data-selected-count>0</span> selected · tick employees, or the box in the header to select everyone</span>
+    </form>
+  <% } %>
+  <% if (editing) { %><form method="post" action="/payroll/<%= month %>/items" data-guard><input type="hidden" name="_csrf" value="<%= csrf %>"><% } %>
+  <div class="table-wrap" data-select-table>
+    <table class="payroll-table" id="payroll-table">
+      <thead>
+        <tr>
+          <% if (selectable) { %><th class="check-col"><input type="checkbox" data-select-all aria-label="Select all employees"></th><% } %>
+          <th>Employee</th>
+          <th class="num">Basic</th>
+          <th class="num">Days worked</th>
+          <th class="num">Overtime</th>
+          <th class="num">Bonus</th>
+          <th class="num">Incentive</th>
+          <th class="num">Leave cut</th>
+          <th class="num">PF</th>
+          <th class="num">Other deduction</th>
+          <th class="num">Net pay</th>
+          <% if (editing) { %><th>Note</th><% } %>
+          <th class="num">Payslip</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.forEach(function (row) { %>
+          <% var r = row.result; var id = row.employee.id; var slips = payslips.get(id) || []; var latest = slips[slips.length - 1]; %>
+          <% var editRow = editing && editSet.has(id); %>
+          <tr<%= r.netPaise < 0 ? ' class="row-negative"' : '' %>>
+            <% if (selectable) { %><td class="check-col"><input type="checkbox" name="ids" value="<%= id %>" form="select-form" data-select-row aria-label="Select <%= row.employee.name %>"></td><% } %>
+            <td>
+              <strong><%= row.employee.name %></strong>
+              <div class="muted"><%= row.employee.empCode %></div>
+            </td>
+            <td class="num"><%= formatINR(r.basicPaise) %></td>
+            <td class="num"><%= r.workedDaysText %></td>
+            <td class="num"><%= formatINR(r.otPayPaise) %></td>
+            <% if (editRow) { %>
+              <td class="num"><input class="amount-input" name="bonus_<%= id %>" inputmode="decimal" aria-label="Bonus for <%= row.employee.name %>" value="<%= valueOf(id, 'bonus', paiseToRupees(row.input.bonusPaise)) %>" data-select-on-focus></td>
+              <td class="num"><input class="amount-input" name="incentive_<%= id %>" inputmode="decimal" aria-label="Incentive for <%= row.employee.name %>" value="<%= valueOf(id, 'incentive', paiseToRupees(row.input.incentivePaise)) %>" data-select-on-focus></td>
+            <% } else { %>
+              <td class="num"><%= formatINR(r.bonusPaise) %></td>
+              <td class="num"><%= formatINR(r.incentivePaise) %></td>
+            <% } %>
+            <td class="num"><%= formatINR(leaveCut(r)) %></td>
+            <td class="num"><%= (r.pfDeductionPaise || 0) > 0 ? formatINR(r.pfDeductionPaise) : '' %></td>
+            <% if (editRow) { %>
+              <td class="num"><input class="amount-input" name="other_<%= id %>" inputmode="decimal" aria-label="Other deduction for <%= row.employee.name %>" value="<%= valueOf(id, 'other', paiseToRupees(row.input.otherDeductionPaise)) %>" data-select-on-focus></td>
+            <% } else { %>
+              <td class="num"><%= formatINR(r.otherDeductionPaise) %></td>
+            <% } %>
+            <td class="num"><strong><%= formatINR(r.netPaise) %></strong></td>
+            <% if (editing) { %>
+              <% if (editRow) { %>
+                <td><input class="note-input" name="note_<%= id %>" maxlength="200" aria-label="Note for <%= row.employee.name %>" value="<%= valueOf(id, 'note', row.note) %>" placeholder="optional"></td>
+              <% } else { %>
+                <td class="muted"><%= row.note %></td>
+              <% } %>
+            <% } %>
+            <td class="num">
+              <% if (latest) { %><a class="payslip-link" href="/payslips/<%= latest.id %>/pdf">PDF</a><% } else { %><span class="muted">—</span><% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+      <tfoot>
+        <tr>
+          <% if (selectable) { %><td></td><% } %>
+          <td>Total</td>
+          <td class="num"><%= formatINR(sum('basicPaise')) %></td>
+          <td></td>
+          <td class="num"><%= formatINR(sum('otPayPaise')) %></td>
+          <td class="num"><%= formatINR(sum('bonusPaise')) %></td>
+          <td class="num"><%= formatINR(sum('incentivePaise')) %></td>
+          <td class="num"><%= formatINR(totalLeaveCut) %></td>
+          <td class="num"><%= formatINR(sum('pfDeductionPaise')) %></td>
+          <td class="num"><%= formatINR(sum('otherDeductionPaise')) %></td>
+          <td class="num"><%= formatINR(sum('netPaise')) %></td>
+          <% if (editing) { %><td></td><% } %>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <% if (editing) { %>
+    <div class="sticky-bar">
+      <span class="grow"><span data-dirty-note hidden>You have unsaved changes.</span> Editing <%= editSet.size %> employee(s). Net pay is calculated when you save.</span>
+      <a class="btn" href="/payroll/<%= month %>">Cancel</a>
+      <button class="btn btn-primary" type="submit">Save &amp; calculate</button>
+    </div>
+    </form>
+  <% } else if (canFinalize || canUnlock) { %>
+    <div class="sticky-bar">
+      <span class="grow"><a href="/payroll/<%= month %>/review">Payroll review</a> · every employee must be verified before the month is finalized.</span>
+      <% if (canFinalize) { %>
+        <details class="confirm">
+          <summary class="btn btn-primary">Finalize month</summary>
+          <div class="confirm-box wide up">
+            <p>
+              Approve and finalize <strong><%= monthText %></strong>? Attendance and adjustments become read-only.
+              <% if (hasBlockingIssues) { %><strong>Fix the warnings above first.</strong><% } %>
+            </p>
+            <form method="post" action="/payroll/<%= month %>/finalize">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <div class="field">
+                <label for="pay_date">Pay date</label>
+                <input id="pay_date" type="date" name="pay_date" value="<%= todayIso %>" required>
+                <span class="hint">The day the salary is paid (for example the 14th, 15th or 17th).</span>
+              </div>
+              <div class="row-actions">
+                <button class="btn btn-primary" type="submit"<%= hasBlockingIssues ? ' disabled' : '' %>>Confirm finalize</button>
+              </div>
+            </form>
+          </div>
+        </details>
+      <% } %>
+      <% if (canUnlock) { %>
+        <details class="confirm">
+          <summary class="btn btn-danger">Unlock month</summary>
+          <div class="confirm-box wide up">
+            <p>Unlock <strong><%= monthText %></strong>? Attendance and adjustments become editable again. Issued payslips stay unchanged.</p>
+            <form method="post" action="/payroll/<%= month %>/unlock">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <div class="field">
+                <label for="reason">Reason (audited)</label>
+                <input id="reason" name="reason" maxlength="200" required>
+              </div>
+              <div class="row-actions"><button class="btn btn-danger" type="submit">Confirm unlock</button></div>
+            </form>
+          </div>
+        </details>
+      <% } %>
+    </div>
+  <% } %>
+<% } %>

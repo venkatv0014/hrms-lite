@@ -1,0 +1,145 @@
+<%
+  var mains = [
+    { value: '', label: 'Not marked', css: 'opt-none' },
+    { value: 'present', label: 'P · Present', css: 'opt-present' },
+    { value: 'leave', label: 'L · Leave', css: 'opt-leave' },
+    { value: 'holiday', label: 'D · Paid holiday', css: 'opt-holiday' },
+    { value: 'weekly_off', label: 'W · Weekly off', css: 'opt-off' }
+  ];
+  var addons = [
+    { value: '', label: 'None', css: 'opt-none' },
+    { value: 'half_day', label: 'H · Half-day leave', css: 'opt-half' },
+    { value: 'ot_half', label: 'OH · Overtime ½', css: 'opt-ot' },
+    { value: 'ot_full', label: 'OF · Overtime full', css: 'opt-ot' }
+  ];
+%>
+<section class="page-head">
+  <div>
+    <h1>Attendance</h1>
+    <p class="muted">Mark everyone for one day.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/attendance?month=<%= month %>">Back to month calendar</a>
+  </div>
+</section>
+
+<%- include('_tabs.ejs', { tab: tab, month: month, date: date, today: today }) %>
+
+<div class="toolbar">
+  <div class="month-nav" role="group" aria-label="Day">
+    <a href="/attendance/day?date=<%= previousDate %>" aria-label="Previous day">‹ Prev</a>
+    <strong><%= dateText %></strong>
+    <a href="/attendance/day?date=<%= nextDate %>" aria-label="Next day">Next ›</a>
+  </div>
+  <form method="get" action="/attendance/day" class="search-form">
+    <label class="sr-only" for="date">Date</label>
+    <input id="date" type="date" name="date" value="<%= date %>" required>
+    <button class="btn" type="submit">Go</button>
+  </form>
+  <% if (date !== today) { %><a class="btn" href="/attendance/day?date=<%= today %>">Today</a><% } %>
+  <div class="search-form grow">
+    <input placeholder="Filter by name or ID" aria-label="Filter by name or ID" data-filter="#day-table" maxlength="60">
+  </div>
+</div>
+
+<% if (finalized) { %>
+  <div class="alert alert-warning" role="status">
+    This month is finalized. Attendance is read-only. Ask the Director to unlock the month to make changes.
+  </div>
+<% } %>
+
+<% if (weeklyOff) { %>
+  <div class="alert alert-info" role="status">
+    <%= weekday %> is the weekly off and is already paid. Mark <strong>W</strong>; if someone worked, add the sub-entry
+    <strong>OH</strong> or <strong>OF</strong> (overtime) so the work is paid. P, L, D and H are not allowed on this day.
+  </div>
+<% } %>
+
+<div class="howto">
+  <p><strong>How to mark:</strong> first the <strong>main entry</strong>: <strong>P</strong> present, <strong>L</strong> leave, <strong>D</strong> paid holiday
+    or <strong>W</strong> weekly off. Later in the day you can add a <strong>sub-entry</strong> on the right without touching the main entry:
+    <strong>H</strong> half-day leave (0.5 day pay cut), <strong>OH</strong> overtime half day (+0.5 day pay) or <strong>OF</strong> overtime full day (+1 day pay).
+    H and overtime cannot be combined; a leave day takes no sub-entry; D and W take only OH or OF (work on a paid day).</p>
+</div>
+
+<% if (rows.length === 0) { %>
+  <div class="card empty">No active employees yet.</div>
+<% } else { %>
+  <form method="post" action="/attendance" data-guard>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="date" value="<%= date %>">
+
+    <% if (canMark) { %>
+      <div class="bulk-bar" data-bulk-bar>
+        <span><strong data-selected-count>0</strong> selected</span>
+        <span class="bulk-group">Main entry:
+          <button class="btn btn-small" type="button" data-bulk-main="present" data-needs-selection>P</button>
+          <button class="btn btn-small" type="button" data-bulk-main="leave" data-needs-selection>L</button>
+          <button class="btn btn-small" type="button" data-bulk-main="holiday" data-needs-selection>D</button>
+          <button class="btn btn-small" type="button" data-bulk-main="weekly_off" data-needs-selection>W</button>
+          <button class="btn btn-small" type="button" data-bulk-main="" data-needs-selection>Not marked</button>
+        </span>
+        <span class="bulk-group">Sub-entry:
+          <button class="btn btn-small" type="button" data-bulk-sub="half_day" data-needs-selection>H</button>
+          <button class="btn btn-small" type="button" data-bulk-sub="ot_half" data-needs-selection>OH</button>
+          <button class="btn btn-small" type="button" data-bulk-sub="ot_full" data-needs-selection>OF</button>
+          <button class="btn btn-small" type="button" data-bulk-sub="" data-needs-selection>None</button>
+        </span>
+        <span class="muted" data-bulk-note></span>
+      </div>
+    <% } %>
+
+    <div class="table-wrap" data-select-table>
+      <table id="day-table">
+        <thead>
+          <tr>
+            <% if (canMark) { %><th class="check-col"><input type="checkbox" data-select-all aria-label="Select all employees"></th><% } %>
+            <th>Employee</th>
+            <th>Main entry</th>
+            <th>Sub-entry (added later)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.forEach(function (row) { %>
+            <tr data-search="<%= (row.name + ' ' + row.empCode).toLowerCase() %>" data-row data-off="<%= weeklyOff ? '1' : '0' %>">
+              <% if (canMark) { %><td class="check-col"><input type="checkbox" data-select-row aria-label="Select <%= row.name %>"></td><% } %>
+              <td>
+                <div class="person">
+                  <span class="avatar" aria-hidden="true"><%= row.name.split(' ').slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toUpperCase() %></span>
+                  <div>
+                    <a class="person-name" href="/attendance/employee/<%= row.id %>?month=<%= month %>"><%= row.name %></a>
+                    <div class="muted"><%= row.empCode %> · <%= row.designation %></div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="seg" role="radiogroup" aria-label="Main entry for <%= row.name %>">
+                  <% mains.forEach(function (option) { var off = weeklyOff && (option.value === 'present' || option.value === 'leave' || option.value === 'holiday'); %>
+                    <label class="<%= option.css %>"><input type="radio" name="status_<%= row.id %>" value="<%= option.value %>"<%= row.main === option.value ? ' checked' : '' %><%= (canMark && !off) ? '' : ' disabled' %> data-main><span><%= option.label %></span></label>
+                  <% }) %>
+                </div>
+              </td>
+              <td>
+                <div class="seg" role="radiogroup" aria-label="Add-on for <%= row.name %>">
+                  <% addons.forEach(function (option) { var off = weeklyOff && option.value === 'half_day'; %>
+                    <label class="<%= option.css %>"><input type="radio" name="plus_<%= row.id %>" value="<%= option.value %>"<%= row.plus === option.value ? ' checked' : '' %><%= (canMark && !off) ? '' : ' disabled' %> data-plus><span><%= option.label %></span></label>
+                  <% }) %>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <p class="empty muted" data-filter-empty hidden>No employee matches your filter.</p>
+
+    <% if (canMark) { %>
+      <div class="sticky-bar">
+        <span class="grow"><span data-dirty-note hidden>You have unsaved changes.</span></span>
+        <a class="btn" href="/attendance/day?date=<%= date %>&amp;all=holiday" data-mark-all="holiday">Mark all D</a>
+        <a class="btn" href="/attendance/day?date=<%= date %>&amp;all=present" data-mark-all="present">Mark all P</a>
+        <button class="btn btn-primary" type="submit">Save attendance</button>
+      </div>
+    <% } %>
+  </form>
+<% } %>

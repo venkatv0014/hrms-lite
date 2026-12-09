@@ -1,0 +1,40 @@
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <h1>Request an account</h1>
+    <p class="muted">Your request is sent to the Director. You can sign in once it is approved.</p>
+    <form method="post" action="/register">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field">
+        <label for="full_name">Full name</label>
+        <input id="full_name" name="full_name" value="<%= values.full_name || '' %>" autocomplete="name" maxlength="100" required autofocus>
+      </div>
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" value="<%= values.username || '' %>" autocomplete="username" minlength="3" maxlength="32" required>
+        <span class="hint">Letters, numbers, dot, underscore or hyphen.</span>
+      </div>
+      <div class="field">
+        <label for="role">I need access as</label>
+        <select id="role" name="role" required>
+          <% requestableRoles.forEach(function (role) { %>
+            <option value="<%= role.value %>"<%= values.role === role.value ? ' selected' : '' %>><%= role.label %></option>
+          <% }) %>
+        </select>
+        <span class="hint">The Director decides the final role.</span>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" name="password" autocomplete="new-password" minlength="10" maxlength="200" required>
+        <span class="hint">At least 10 characters.</span>
+      </div>
+      <div class="field">
+        <label for="password_confirm">Confirm password</label>
+        <input id="password_confirm" type="password" name="password_confirm" autocomplete="new-password" minlength="10" maxlength="200" required>
+      </div>
+      <div class="form-actions">
+        <a class="btn" href="/login">Back to sign in</a>
+        <button class="btn btn-primary" type="submit">Send request</button>
+      </div>
+    </form>
+  </div>
+</div>

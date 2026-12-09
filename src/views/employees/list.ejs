@@ -1,0 +1,115 @@
+<section class="page-head">
+  <div>
+    <h1>Employees</h1>
+    <p class="muted"><%= employees.length %> active<%= search ? ' matching “' + search + '”' : '' %><%= typeFilter ? ' · ' + typeFilter : '' %><%= pfFilter ? ' · PF ' + pfFilter : '' %></p>
+  </div>
+  <div class="actions">
+    <% if (canRestore) { %>
+      <a class="btn" href="/employees/archived">Archived</a>
+    <% } %>
+    <% if (canCreate) { %>
+      <a class="btn btn-primary" href="/employees/new">+ Add employee</a>
+    <% } %>
+  </div>
+</section>
+
+<form method="get" action="/employees" class="search-form" role="search" data-autosubmit>
+  <label class="sr-only" for="type">Employment type</label>
+  <select id="type" name="type" class="filter-select">
+    <option value="">All types</option>
+    <% employmentTypes.forEach(function (item) { %><option value="<%= item.value %>"<%= typeFilter === item.value ? ' selected' : '' %>><%= item.label %></option><% }) %>
+  </select>
+  <label class="sr-only" for="work">Working status</label>
+  <select id="work" name="work" class="filter-select">
+    <option value="">All staff</option>
+    <option value="working"<%= workFilter === 'working' ? ' selected' : '' %>>Working</option>
+    <option value="left"<%= workFilter === 'left' ? ' selected' : '' %>>Not working</option>
+  </select>
+  <label class="sr-only" for="pf">PF</label>
+  <select id="pf" name="pf" class="filter-select">
+    <option value="">PF: all</option>
+    <option value="on"<%= pfFilter === 'on' ? ' selected' : '' %>>PF on</option>
+    <option value="off"<%= pfFilter === 'off' ? ' selected' : '' %>>PF off</option>
+  </select>
+  <input name="q" value="<%= search %>" placeholder="Search by name or employee ID"
+         aria-label="Search by name or employee ID" maxlength="60" data-filter="#employee-table">
+  <button class="btn" type="submit">Search</button>
+  <% if (search || typeFilter || pfFilter || workFilter) { %>
+    <a class="btn" href="/employees">Clear</a>
+  <% } %>
+</form>
+
+<% if (employees.length === 0) { %>
+  <div class="card empty">
+    <% if (search || typeFilter || pfFilter || workFilter) { %>
+      No active employee matches this search or filter.
+    <% } else { %>
+      No employees yet. <% if (canCreate) { %>Use “Add employee” to create the first one.<% } %>
+    <% } %>
+  </div>
+<% } else { %>
+  <div class="table-wrap">
+    <table id="employee-table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Employee ID</th>
+          <th>Type</th>
+          <th>Mobile</th>
+          <% if (includeSalary) { %><th class="num">Basic pay</th><% } %>
+          <th class="num">PF deduction</th>
+          <% if (canEdit || canArchive) { %><th class="num">Actions</th><% } %>
+        </tr>
+      </thead>
+      <tbody>
+        <% employees.forEach(function (row) { %>
+          <tr data-search="<%= (row.name + ' ' + row.empCode + ' ' + row.designation + ' ' + row.employmentType).toLowerCase() %>">
+            <td>
+              <div class="person">
+                <span class="avatar" aria-hidden="true"><%= row.name.split(' ').slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toUpperCase() %></span>
+                <div>
+                  <div class="person-name"><%= row.name %></div>
+                  <div class="muted"><%= row.designation %> · joined <%= row.joinedOn || '—' %></div>
+                  <% if (row.leftOn) { %><span class="badge badge-warning">Not working · last day <%= row.leftOn %></span><% } %>
+                </div>
+              </div>
+            </td>
+            <td class="nowrap"><%= row.empCode %></td>
+            <td><span class="badge <%= row.employmentType === 'agent' ? 'badge-warning' : 'badge-muted' %>"><%= row.employmentType === 'agent' ? 'Agent' : 'Direct' %></span></td>
+            <td class="nowrap"><%= row.mobile || '—' %></td>
+            <% if (includeSalary) { %>
+              <td class="num"><%= row.basicSalaryDisplay %></td>
+            <% } %>
+            <td class="num" title="<%= row.pfEnabled ? 'PF number ' + row.pfNumber : '' %>">
+              <% if (row.pfEnabled) { %><%= includeSalary ? row.pfDeductionDisplay : 'PF' %><% } %>
+            </td>
+            <% if (canEdit || canArchive) { %>
+              <td>
+                <div class="row-actions">
+                  <% if (canEdit) { %>
+                    <a class="btn btn-small" href="/employees/<%= row.id %>/edit">Edit</a>
+                  <% } %>
+                  <% if (canArchive) { %>
+                    <details class="confirm">
+                      <summary class="btn btn-small btn-danger">Archive</summary>
+                      <div class="confirm-box">
+                        <p>Archive <strong><%= row.name %></strong>? Attendance and payslip history is kept.</p>
+                        <form method="post" action="/employees/<%= row.id %>/archive">
+                          <input type="hidden" name="_csrf" value="<%= csrf %>">
+                          <div class="row-actions">
+                            <button class="btn btn-small btn-danger" type="submit">Confirm archive</button>
+                          </div>
+                        </form>
+                      </div>
+                    </details>
+                  <% } %>
+                </div>
+              </td>
+            <% } %>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <p class="empty muted" data-filter-empty hidden>No employee matches your search.</p>
+<% } %>

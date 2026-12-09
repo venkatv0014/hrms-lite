@@ -1,0 +1,108 @@
+<%
+  var marked = counts.markedToday;
+  var total = counts.activeEmployees;
+  var pct = function (n) { return total === 0 ? 0 : Math.round((n / total) * 1000) / 10; };
+  var stateLabel = { not_started: 'Not started', draft: 'Draft', finalized: 'Finalized' };
+  var stateBadge = { not_started: 'badge-muted', draft: 'badge-warning', finalized: 'badge-success' };
+%>
+<section class="page-head">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="muted"><%= todayText %><%= weeklyOffToday ? ' · weekly off' : '' %></p>
+  </div>
+</section>
+
+<div class="stat-grid cols-4">
+  <div class="stat stat-info">
+    <p class="stat-label">Active employees</p>
+    <p class="stat-value"><%= counts.activeEmployees %></p>
+  </div>
+  <div class="stat stat-success">
+    <p class="stat-label">Present today</p>
+    <p class="stat-value"><%= counts.presentToday %></p>
+    <p class="stat-note"><%= counts.overtimeToday > 0 ? counts.overtimeToday + ' on overtime' : 'of ' + counts.activeEmployees + ' employees' %></p>
+  </div>
+  <div class="stat stat-danger">
+    <p class="stat-label">On leave today</p>
+    <p class="stat-value"><%= counts.leaveToday %></p>
+    <p class="stat-note"><%= counts.halfToday > 0 ? counts.halfToday + ' half day' : 'no half days' %></p>
+  </div>
+  <div class="stat <%= counts.notMarkedToday > 0 && !weeklyOffToday ? 'stat-warning' : '' %>">
+    <p class="stat-label">Not marked today</p>
+    <p class="stat-value"><%= weeklyOffToday ? '—' : counts.notMarkedToday %></p>
+    <p class="stat-note"><%= weeklyOffToday ? 'weekly off' : (counts.notMarkedToday > 0 ? 'attendance still pending' : 'all done') %></p>
+  </div>
+</div>
+
+<div class="dash-grid">
+    <section class="card">
+      <div class="card-head">
+        <h2>Today’s attendance</h2>
+        <span class="muted"><%= marked %> of <%= total %> marked</span>
+      </div>
+      <% if (total === 0) { %>
+        <p class="muted">No active employees yet. Add employees, then mark attendance to see the summary here.</p>
+      <% } else { %>
+        <%
+          // The CSP forbids inline style attributes, so the bar is an SVG (attributes are not CSS).
+          var parts = [
+            { cls: 'f-present', n: counts.presentToday },
+            { cls: 'f-half', n: counts.halfToday },
+            { cls: 'f-holiday', n: counts.holidayToday },
+            { cls: 'f-leave', n: counts.leaveToday },
+            { cls: 'f-unmarked', n: counts.notMarkedToday }
+          ];
+          var offset = 0;
+        %>
+        <svg class="split-bar" width="100%" height="14" role="img" aria-label="Today: <%= counts.presentToday %> present, <%= counts.leaveToday %> on leave, <%= counts.halfToday %> half day, <%= counts.notMarkedToday %> not marked">
+          <rect class="f-track" width="100%" height="14" rx="3"/>
+          <% parts.forEach(function (part) { var w = pct(part.n); %>
+            <rect class="<%= part.cls %>" x="<%= offset %>%" width="<%= w %>%" height="14"/>
+          <% offset += w; }) %>
+        </svg>
+        <div class="split-legend">
+          <div><span class="dot dot-present"></span>Present <b><%= counts.presentToday %></b></div>
+          <div><span class="dot dot-half"></span>Half day <b><%= counts.halfToday %></b></div>
+          <div><span class="dot dot-leave"></span>On leave <b><%= counts.leaveToday %></b></div>
+          <% if (counts.holidayToday > 0) { %><div><span class="dot dot-holiday"></span>Paid holiday <b><%= counts.holidayToday %></b></div><% } %>
+          <div><span class="dot dot-unmarked"></span>Not marked <b><%= counts.notMarkedToday %></b></div>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>On leave today</h2></div>
+      <% if (onLeave.length === 0) { %>
+        <p class="muted">Nobody is marked on leave today.</p>
+      <% } else { %>
+        <ul class="plain-list">
+          <% onLeave.forEach(function (row) { %>
+            <li>
+              <span class="avatar" aria-hidden="true"><%= row.name.split(' ').slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toUpperCase() %></span>
+              <div class="grow"><strong><%= row.name %></strong><small><%= row.empCode %> · <%= row.designation %></small></div>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+</div>
+
+<div class="chart-grid">
+  <section class="card">
+    <div class="card-head"><h2>Present days by month</h2></div>
+    <% if (presentTotal === 0) { %>
+      <p class="muted">No present days recorded in the last 12 months.</p>
+    <% } else { %>
+      <%- presentChart %>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Leave days by month</h2></div>
+    <% if (leaveTotal === 0) { %>
+      <p class="muted">No leave days recorded in the last 12 months.</p>
+    <% } else { %>
+      <%- leaveChart %>
+    <% } %>
+  </section>
+</div>

@@ -1,0 +1,150 @@
+<section class="page-head">
+  <h1>Settings</h1>
+</section>
+
+<form method="post" action="/settings" class="settings-form">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+  <section class="card">
+    <h2>Company</h2>
+    <p class="muted">Printed at the top of every payslip.</p>
+    <div class="field">
+      <label for="company_name">Company name</label>
+      <input id="company_name" name="company_name" maxlength="120" value="<%= settings.companyName %>">
+    </div>
+    <div class="field">
+      <label for="company_address">Company address</label>
+      <textarea id="company_address" name="company_address" rows="3" maxlength="300"><%= settings.companyAddress %></textarea>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Employee IDs</h2>
+    <p class="muted">
+      Future employees look like <strong><%= nextEmployeeId %></strong>.
+      Existing IDs never change.
+    </p>
+    <div class="form-grid">
+      <div class="field">
+        <label for="emp_id_prefix">ID prefix</label>
+        <input id="emp_id_prefix" name="emp_id_prefix" maxlength="10"
+               value="<%= settings.empIdPrefix %>" required>
+      </div>
+      <div class="field">
+        <label for="emp_id_digits">Number of digits</label>
+        <input id="emp_id_digits" name="emp_id_digits" type="number" min="1" max="8"
+               value="<%= settings.empIdDigits %>" required>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Attendance and pay rules</h2>
+    <% if (!isDirector) { %><p class="muted">These rules decide pay, so only the Director can change them.</p><% } %>
+    <div class="form-grid">
+      <div class="field">
+        <label for="weekly_off_day">Weekly off day</label>
+        <select id="weekly_off_day" name="weekly_off_day"<%= isDirector ? '' : ' disabled' %>>
+          <% weekdays.forEach(function (day, index) { %>
+            <option value="<%= index %>"<%= settings.weeklyOffDay === index ? ' selected' : '' %>><%= day %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="paid_leaves_per_month">Paid leaves per month</label>
+        <input id="paid_leaves_per_month" name="paid_leaves_per_month" type="number" min="0" max="31"
+               value="<%= settings.paidLeavesPerMonth %>" <%= isDirector ? 'required' : 'disabled' %>>
+        <p class="muted">0 = every leave day is unpaid (loss of pay).</p>
+      </div>
+      <div class="field">
+        <label for="ot_multiplier_bp">Overtime multiplier (basis points, 10000 = 1.0×)</label>
+        <input id="ot_multiplier_bp" name="ot_multiplier_bp" type="number" min="0" max="50000"
+               step="100" value="<%= settings.otMultiplierBp %>" <%= isDirector ? 'required' : 'disabled' %>>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Sessions</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="session_idle_minutes">Idle timeout (minutes)</label>
+        <input id="session_idle_minutes" name="session_idle_minutes" type="number" min="5" max="240"
+               value="<%= settings.sessionIdleMinutes %>" required>
+      </div>
+      <div class="field">
+        <label for="session_max_hours">Maximum session (hours)</label>
+        <input id="session_max_hours" name="session_max_hours" type="number" min="1" max="72"
+               value="<%= settings.sessionMaxHours %>" required>
+      </div>
+    </div>
+    <p class="muted">New sign-ins use the new timeouts; change takes effect at the next request.</p>
+  </section>
+
+  <% if (isDirector) { %>
+  <section class="card">
+    <h2>E-mail reports</h2>
+    <p class="muted">Reports are sent to one address, through the mail server you enter here. Nothing is sent until you tick a report below. Salary reports travel by e-mail, so use an account only you can read.</p>
+    <% if (settings.mailLastError) { %><div class="alert alert-danger" role="status">Last e-mail problem: <%= settings.mailLastError %></div><% } %>
+    <div class="form-grid">
+      <div class="field">
+        <label for="report_email_to">Send reports to</label>
+        <input id="report_email_to" name="report_email_to" type="email" maxlength="254" value="<%= settings.reportEmailTo %>" placeholder="director@example.com">
+      </div>
+      <div class="field">
+        <label for="smtp_from">Sender address</label>
+        <input id="smtp_from" name="smtp_from" type="email" maxlength="254" value="<%= settings.smtpFrom %>" placeholder="same as the SMTP username for Gmail">
+      </div>
+      <div class="field">
+        <label for="smtp_host">SMTP server</label>
+        <input id="smtp_host" name="smtp_host" maxlength="253" value="<%= settings.smtpHost %>" placeholder="smtp.gmail.com">
+      </div>
+      <div class="field">
+        <label for="smtp_port">SMTP port</label>
+        <select id="smtp_port" name="smtp_port">
+          <% [587, 465, 25, 2525].forEach(function (port) { %><option value="<%= port %>"<%= settings.smtpPort === port ? ' selected' : '' %>><%= port %><%= port === 587 ? ' (STARTTLS, usual)' : (port === 465 ? ' (SSL)' : '') %></option><% }) %>
+        </select>
+        <label class="switch" for="smtp_secure"><input id="smtp_secure" type="checkbox" name="smtp_secure" value="1"<%= settings.smtpSecure ? ' checked' : '' %>><span class="switch-track" aria-hidden="true"></span><span>Use SSL (port 465)</span></label>
+      </div>
+      <div class="field">
+        <label for="smtp_user">SMTP username</label>
+        <input id="smtp_user" name="smtp_user" maxlength="254" autocomplete="off" value="<%= settings.smtpUser %>" placeholder="your Gmail address">
+      </div>
+      <div class="field">
+        <label for="smtp_pass">SMTP password</label>
+        <input id="smtp_pass" name="smtp_pass" type="password" maxlength="200" autocomplete="new-password" placeholder="<%= settings.smtpPasswordSet ? 'saved (leave blank to keep)' : 'Gmail: use an app password' %>">
+        <% if (settings.smtpPasswordSet) { %><label class="switch" for="smtp_pass_clear"><input id="smtp_pass_clear" type="checkbox" name="smtp_pass_clear" value="1"><span class="switch-track" aria-hidden="true"></span><span>Remove the saved password</span></label><% } %>
+        <span class="hint">Stored encrypted on this computer, never shown again.</span>
+      </div>
+    </div>
+    <h3>What to send</h3>
+    <div class="form-grid">
+      <div class="field">
+        <label class="switch" for="report_daily_enabled"><input id="report_daily_enabled" type="checkbox" name="report_daily_enabled" value="1"<%= settings.reportDailyEnabled ? ' checked' : '' %>><span class="switch-track" aria-hidden="true"></span><span>Daily attendance report</span></label>
+        <span class="hint">Sent while the app is running.</span>
+      </div>
+      <div class="field">
+        <label for="report_morning_time">Morning time</label>
+        <input id="report_morning_time" name="report_morning_time" type="time" value="<%= settings.reportMorningTime %>" required>
+      </div>
+      <div class="field">
+        <label for="report_evening_time">Evening time</label>
+        <input id="report_evening_time" name="report_evening_time" type="time" value="<%= settings.reportEveningTime %>" required>
+      </div>
+      <div class="field">
+        <label class="switch" for="report_monthly_enabled"><input id="report_monthly_enabled" type="checkbox" name="report_monthly_enabled" value="1"<%= settings.reportMonthlyEnabled ? ' checked' : '' %>><span class="switch-track" aria-hidden="true"></span><span>Monthly attendance + payroll reports when a month is approved</span></label>
+      </div>
+    </div>
+  </section>
+  <% } %>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Save settings</button>
+  </div>
+</form>
+<% if (isDirector) { %>
+<form method="post" action="/settings/test-email" class="form-actions">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <button class="btn" type="submit">Send a test e-mail</button>
+</form>
+<% } %>

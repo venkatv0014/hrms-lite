@@ -1,0 +1,21 @@
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <h1>HRMS</h1>
+    <form method="post" action="/login">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="next" value="<%= next %>">
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" value="<%= username %>" autocomplete="username" maxlength="32" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" name="password" autocomplete="current-password" maxlength="200" required>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Sign in</button>
+      </div>
+    </form>
+    <p class="auth-alt">New here? <a href="/register">Request an account</a></p>
+  </div>
+</div>

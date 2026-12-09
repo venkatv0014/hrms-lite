@@ -1,0 +1,125 @@
+<section class="page-head">
+  <div>
+    <h1>Attendance</h1>
+    <p class="muted">Month calendar for the whole team. Open an employee to edit their month.</p>
+  </div>
+  <div class="actions">
+    <a class="btn btn-primary" href="/attendance/day?date=<%= today.slice(0, 7) === month ? today : month + '-01' %>">Mark a day for everyone</a>
+  </div>
+</section>
+
+<%- include('_tabs.ejs', { tab: tab, month: month, today: today }) %>
+
+<div class="toolbar">
+  <div class="month-nav" role="group" aria-label="Month">
+    <a href="/attendance?month=<%= previousMonth %>" aria-label="Previous month">‹ Prev</a>
+    <strong><%= monthText %></strong>
+    <a href="/attendance?month=<%= nextMonth %>" aria-label="Next month">Next ›</a>
+  </div>
+  <% if (month !== thisMonth) { %>
+    <a class="btn" href="/attendance?month=<%= thisMonth %>">This month</a>
+  <% } %>
+  <form method="get" action="/attendance" class="search-form grow" role="search">
+    <input type="hidden" name="month" value="<%= month %>">
+    <input name="q" value="<%= search %>" placeholder="Search employee or ID" aria-label="Search employee or ID"
+           maxlength="60" data-filter="#month-table">
+    <button class="btn" type="submit">Search</button>
+    <% if (search) { %><a class="btn" href="/attendance?month=<%= month %>">Clear</a><% } %>
+  </form>
+</div>
+
+<% if (finalized) { %>
+  <div class="alert alert-warning" role="status">
+    <%= monthText %> is finalized, so attendance is read-only. Ask the Director to unlock the month to make changes.
+  </div>
+<% } %>
+
+<% if (rows.length === 0) { %>
+  <div class="card empty">
+    <% if (search) { %>No active employee matches “<%= search %>”.<% } else { %>No active employees yet.<% } %>
+  </div>
+<% } else { %>
+  <div class="stat-grid">
+    <div class="stat stat-info"><p class="stat-label">Employees</p><p class="stat-value"><%= rows.length %></p></div>
+    <div class="stat <%= summary.unmarkedWorkingDays > 0 ? 'stat-warning' : 'stat-success' %>">
+      <p class="stat-label">Days not marked</p>
+      <p class="stat-value"><%= summary.unmarkedWorkingDays %></p>
+      <p class="stat-note"><%= summary.unmarkedWorkingDays > 0 ? 'Payroll cannot be finalized yet' : 'All working days are marked' %></p>
+    </div>
+    <div class="stat stat-danger"><p class="stat-label">Leave days</p><p class="stat-value"><%= summary.leaveDays %></p></div>
+    <div class="stat stat-warning"><p class="stat-label">Half days</p><p class="stat-value"><%= summary.halfDays %></p></div>
+    <div class="stat stat-violet"><p class="stat-label">Overtime days</p><p class="stat-value"><%= summary.otDaysText %></p></div>
+  </div>
+
+  <div class="legend">
+    <span><i class="code code-present">P</i> Present</span>
+    <span><i class="code code-leave">L</i> Leave</span>
+    <span><b class="sub-demo">+H</b> sub: half-day leave</span>
+    <span><b class="sub-demo">+OH</b> sub: overtime ½</span>
+    <span><b class="sub-demo">+OF</b> sub: overtime full</span>
+    <span><i class="code code-holiday">D</i> Paid holiday</span>
+    <span><i class="code code-weekly-off">W</i> Weekly off</span>
+    <span><i class="code code-unmarked">—</i> Not marked</span>
+  </div>
+
+  <form method="post" action="/attendance/month"<% if (canMark) { %> data-grid-editor data-mains="<%= JSON.stringify(mainChoices) %>" data-subs="<%= JSON.stringify(subChoices) %>"<% } %>>
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="month" value="<%= month %>">
+  <div class="table-wrap">
+    <table class="matrix" id="month-table">
+      <thead>
+        <tr>
+          <th class="sticky-col">
+            Employee
+            <% if (canMark) { %>
+              <div class="grid-tools">
+                <button class="btn btn-small btn-primary" type="button" data-grid-edit>Edit</button>
+                <button class="btn btn-small btn-primary" type="submit" data-grid-save hidden>Save</button>
+                <button class="btn btn-small" type="button" data-grid-cancel hidden>Cancel</button>
+              </div>
+            <% } %>
+          </th>
+          <% columns.forEach(function (column) { %>
+            <th class="day<%= column.weeklyOff ? ' weekly-off' : '' %><%= column.date === today ? ' is-today' : '' %>"
+                title="<%= column.date %> (<%= column.weekday %>)">
+              <a href="/attendance/day?date=<%= column.date %>"><%= column.day %><span class="dow"><%= column.weekday.slice(0, 1) %></span></a>
+            </th>
+          <% }) %>
+          <th class="num">P</th>
+          <th class="num">L</th>
+          <th class="num">H</th>
+          <th class="num">OT</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.forEach(function (row) { %>
+          <tr data-search="<%= (row.name + ' ' + row.empCode).toLowerCase() %>">
+            <td class="sticky-col">
+              <a class="person-name" href="/attendance/employee/<%= row.id %>?month=<%= month %>"><strong><%= row.name %></strong></a>
+              <div class="muted"><%= row.empCode %> · <%= row.designation %></div>
+            </td>
+            <% row.cells.forEach(function (cell, index) { %>
+              <td class="cell cell-<%= cell.kind %><%= columns[index].date === today ? ' is-today' : '' %>"<% if (canMark) { %> data-emp="<%= row.id %>" data-date="<%= columns[index].date %>" data-opt="<%= cell.option %>" data-main="<%= cell.mainValue %>" data-sub="<%= cell.subValue %>" data-off="<%= columns[index].weeklyOff ? '1' : '0' %>"<% } %>><i class="code"><%= cell.main || cell.code %></i><% if (cell.sub) { %><b class="sub">+<%= cell.sub %></b><% } %></td>
+            <% }) %>
+            <td class="num"><%= row.totals.presentDays %></td>
+            <td class="num"><%= row.totals.leaveDays %></td>
+            <td class="num"><%= row.totals.halfDays %></td>
+            <td class="num"><%= row.totals.otDaysText %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td class="sticky-col">At work each day</td>
+          <% summary.dayTotals.forEach(function (total) { %>
+            <td title="<%= total.leave %> on leave, <%= total.unmarked %> not marked"><%= total.present + total.half %></td>
+          <% }) %>
+          <td colspan="4"></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <% if (canMark) { %><p class="hint" data-dirty-note hidden>You have unsaved changes. Press Save to keep them.</p><% } %>
+  </form>
+  <p class="empty muted" data-filter-empty hidden>No employee matches your search.</p>
+<% } %>

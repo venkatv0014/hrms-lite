@@ -1,0 +1,178 @@
+<section class="page-head">
+  <div>
+    <div class="crumbs"><a href="/employees">Employees</a> <span>›</span> <span><%= mode === 'create' ? 'New' : employee.empCode %></span></div>
+    <h1><%= mode === 'create' ? 'Add employee' : 'Edit ' + employee.name %></h1>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/employees">Back to employees</a>
+  </div>
+</section>
+
+<% if (revealedAadhaar) { %>
+  <div class="alert alert-warning" role="status">
+    <p>Aadhaar for <strong><%= employee.name %></strong>:
+      <span class="aadhaar-reveal"><%= revealedAadhaar %></span>
+    </p>
+    <p class="hint">This reveal was recorded in the audit log. Close this page when you are done.</p>
+  </div>
+<% } %>
+
+<div class="card">
+  <form method="post" action="<%= action %>">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+    <div class="form-section">
+      <h2>Basic details</h2>
+      <p>Who the employee is and how they are paid.</p>
+      <div class="form-grid">
+        <div class="field">
+          <label for="name">Full name</label>
+          <input id="name" name="name" value="<%= values.name %>" autocomplete="off" minlength="2" maxlength="100" required autofocus>
+        </div>
+        <div class="field">
+          <label for="designation">Designation</label>
+          <input id="designation" name="designation" value="<%= values.designation %>" autocomplete="off" minlength="2" maxlength="60" required>
+        </div>
+        <div class="field">
+          <label for="employment_type">Employment type</label>
+          <select id="employment_type" name="employment_type" required>
+            <% employmentTypes.forEach(function (item) { %>
+              <option value="<%= item.value %>"<%= (values.employment_type || 'direct') === item.value ? ' selected' : '' %>><%= item.label %></option>
+            <% }) %>
+          </select>
+        </div>
+        <% if (canSetPay) { %>
+        <div class="field">
+          <label for="basic_salary">Basic salary (per month)</label>
+          <div class="input-prefix"><span>₹</span><input id="basic_salary" name="basic_salary" value="<%= values.basic_salary %>" inputmode="decimal" placeholder="45000.00" required></div>
+          <span class="hint">Up to ₹99,99,999.99; two decimals allowed.</span>
+        </div>
+        <% } %>
+        <div class="field">
+          <label for="joined_on">Joining date</label>
+          <input id="joined_on" type="date" name="joined_on" value="<%= values.joined_on %>">
+          <span class="hint"><%= mode === 'create' ? 'Optional; defaults to today.' : 'Optional.' %></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h2>Contact &amp; identity</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="mobile">Mobile number</label>
+          <input id="mobile" name="mobile" type="tel" value="<%= values.mobile %>" inputmode="numeric"
+                 autocomplete="off" maxlength="16" placeholder="9876543210" required>
+          <span class="hint">10 digits, starting with 6–9.</span>
+        </div>
+        <div class="field">
+          <label for="aadhaar">Aadhaar number (optional)</label>
+          <input id="aadhaar" name="aadhaar" inputmode="numeric" autocomplete="off" maxlength="14"
+                 pattern="[0-9\s\-]{12,14}" aria-describedby="aadhaar-hint">
+          <span class="hint" id="aadhaar-hint">
+            <% if (mode === 'create') { %>
+              Optional. 12 digits. Stored encrypted; shown as XXXX XXXX 1234.
+            <% } else if (employee.aadhaarLast4) { %>
+              On file: <%= employee.maskedAadhaar %>. Leave blank to keep it unchanged.
+            <% } else { %>
+              No Aadhaar on file. Enter one to add it.
+            <% } %>
+          </span>
+        </div>
+        <div class="field">
+          <label for="address">Address (optional)</label>
+          <textarea id="address" name="address" rows="3" maxlength="300" autocomplete="off"><%= values.address %></textarea>
+        </div>
+      </div>
+    </div>
+
+    <% if (canSetPay) { %>
+    <div class="form-section">
+      <h2>Provident Fund (PF)</h2>
+      <p>Switch PF on to deduct a fixed amount from this employee’s pay every month.</p>
+      <label class="switch" for="pf_enabled">
+        <input id="pf_enabled" type="checkbox" name="pf_enabled" value="1"<%= values.pf_enabled ? ' checked' : '' %> data-toggle-fields="#pf-fields">
+        <span class="switch-track" aria-hidden="true"></span>
+        <span>PF applies to this employee</span>
+      </label>
+      <div id="pf-fields" class="subpanel"<%= values.pf_enabled ? '' : ' hidden' %>>
+        <div class="form-grid">
+          <div class="field">
+            <label for="pf_number">PF number</label>
+            <input id="pf_number" name="pf_number" value="<%= values.pf_number %>" autocomplete="off"
+                   minlength="4" maxlength="30" placeholder="e.g. MH/BAN/0012345/000/0000123" required>
+            <span class="hint">Letters, digits, / and - only. Printed on the payslip.</span>
+          </div>
+          <div class="field">
+            <label for="pf_amount">PF deduction (per month)</label>
+            <div class="input-prefix"><span>₹</span><input id="pf_amount" name="pf_amount" value="<%= values.pf_amount %>" inputmode="decimal" placeholder="1800.00" required></div>
+            <span class="hint">Fixed amount taken from the salary each month. Cannot exceed the basic salary.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <% } else { %>
+    <p class="hint">Salary and PF details are managed by the Director.</p>
+    <% } %>
+
+    <div class="form-actions">
+      <a class="btn" href="/employees">Cancel</a>
+      <button class="btn btn-primary" type="submit"><%= mode === 'create' ? 'Add employee' : 'Save changes' %></button>
+    </div>
+  </form>
+</div>
+
+<% if (mode === 'edit' && canReveal) { %>
+  <div class="card">
+    <h2>Aadhaar</h2>
+    <p>Stored masked as <strong><%= employee.maskedAadhaar %></strong>.</p>
+    <form method="post" action="/employees/<%= employee.id %>/reveal-aadhaar">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn" type="submit">Reveal full Aadhaar</button>
+    </form>
+    <p class="hint">Every reveal is recorded in the audit log. The full number is never written to logs.</p>
+  </div>
+<% } %>
+
+<% if (mode === 'edit' && canArchive) { %>
+  <div class="card">
+    <h2>Working status</h2>
+    <% if (employee.leftOn) { %>
+      <p><span class="badge badge-warning">Not working</span> Last working day <strong><%= employee.leftOn %></strong>.
+        They stay in payroll up to that day; the days after are unpaid and attendance after it is closed.</p>
+      <p class="hint">After the final month's payslip is generated you can archive them below.</p>
+      <form method="post" action="/employees/<%= employee.id %>/return-to-work">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn" type="submit">Mark as working again</button>
+      </form>
+    <% } else { %>
+      <p><span class="badge badge-success">Working</span> If this employee stopped coming, record the last working day. Their pay for the days worked is still calculated.</p>
+      <form method="post" action="/employees/<%= employee.id %>/not-working" class="search-form">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label class="sr-only" for="left_on">Last working day</label>
+        <input id="left_on" type="date" name="left_on" required>
+        <button class="btn" type="submit">Mark as not working</button>
+      </form>
+    <% } %>
+  </div>
+<% } %>
+
+<% if (mode === 'edit' && canArchive) { %>
+  <div class="card">
+    <h2>Archive</h2>
+    <p>Archiving removes this employee from payroll and attendance for good. Do it after they are marked <strong>Not working</strong> and the final month's payslip is generated. Attendance and payslip history is kept.</p>
+    <details class="confirm">
+      <summary class="btn btn-danger">Archive employee</summary>
+      <div class="confirm-box up">
+        <p>Archive <strong><%= employee.name %></strong>? Attendance and payslip history is kept.</p>
+        <form method="post" action="/employees/<%= employee.id %>/archive">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="row-actions">
+            <button class="btn btn-small btn-danger" type="submit">Confirm archive</button>
+          </div>
+        </form>
+      </div>
+    </details>
+  </div>
+<% } %>

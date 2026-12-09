@@ -1,0 +1,114 @@
+<% var emp = calendar.employee; var t = calendar.totals; %>
+<div class="crumbs">
+  <a href="/attendance?month=<%= month %>">Attendance</a> <span>›</span> <span><%= emp.name %></span>
+</div>
+
+<div class="editor-head">
+  <div class="editor-who">
+    <span class="avatar" aria-hidden="true"><%= emp.name.split(' ').slice(0, 2).map(function (p) { return p.charAt(0); }).join('').toUpperCase() %></span>
+    <div>
+      <h1><%= emp.name %></h1>
+      <p class="muted"><%= emp.empCode %> · <%= emp.designation %></p>
+    </div>
+  </div>
+  <div class="pager">
+    <% if (calendar.previous) { %><a class="btn btn-small" href="/attendance/employee/<%= calendar.previous.id %>?month=<%= month %>">‹ <%= calendar.previous.name %></a><% } %>
+    <% if (calendar.next) { %><a class="btn btn-small" href="/attendance/employee/<%= calendar.next.id %>?month=<%= month %>"><%= calendar.next.name %> ›</a><% } %>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="month-nav" role="group" aria-label="Month">
+    <a href="/attendance/employee/<%= emp.id %>?month=<%= previousMonth %>" aria-label="Previous month">‹ Prev</a>
+    <strong><%= monthText %></strong>
+    <a href="/attendance/employee/<%= emp.id %>?month=<%= nextMonth %>" aria-label="Next month">Next ›</a>
+  </div>
+  <% if (month !== thisMonth) { %><a class="btn" href="/attendance/employee/<%= emp.id %>?month=<%= thisMonth %>">This month</a><% } %>
+</div>
+
+<% if (calendar.finalized) { %>
+  <div class="alert alert-warning" role="status">
+    <%= monthText %> is finalized, so attendance is read-only. Ask the Director to unlock the month to make changes.
+  </div>
+<% } %>
+
+<form method="post" action="/attendance/employee/<%= emp.id %>"<%- canMark ? ' data-calendar-editor data-guard' : '' %>>
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="month" value="<%= month %>">
+
+  <div class="cal-layout">
+    <section class="card">
+      <div class="cal-grid">
+        <% weekdayHeads.forEach(function (head) { %><div class="cal-head"><%= head %></div><% }) %>
+        <% calendar.weeks.forEach(function (week) { %>
+          <% week.forEach(function (day) { %>
+            <% if (!day) { %>
+              <div class="cal-day is-blank" aria-hidden="true"></div>
+            <% } else { %>
+              <div class="cal-day<%= day.isToday ? ' is-today' : '' %><%= day.weeklyOff ? ' is-weekly-off' : '' %><%= day.beforeJoin ? ' is-disabled' : '' %><%= canMark ? '' : ' is-locked' %>"
+                   data-day data-weekly-off="<%= day.weeklyOff ? '1' : '0' %>"<% if (day.beforeJoin) { %> title="<%= day.inactiveReason %>"<% } else if (day.trail) { %> title="<%= day.trail %>"<% } %>>
+                <div class="cal-num"><span><%= day.day %></span></div>
+                <span class="cal-state kind-<%= day.kind %>" data-state><%= day.kindLabel %></span>
+                <% if (canMark) { %>
+                  <label class="sr-only" for="day-<%= day.date %>">Main entry on <%= day.date %></label>
+                  <select id="day-<%= day.date %>" name="day_<%= day.date %>" data-main-select<%= day.beforeJoin ? ' disabled' : '' %>>
+                    <% mainChoices.forEach(function (choice) { var blocked = day.weeklyOff && (choice[0] === 'present' || choice[0] === 'leave' || choice[0] === 'holiday') && day.mainValue !== choice[0]; if (blocked) return; %>
+                      <option value="<%= choice[0] %>"<%= day.mainValue === choice[0] ? ' selected' : '' %>><%= choice[1] %></option>
+                    <% }) %>
+                  </select>
+                  <label class="sr-only" for="sub-<%= day.date %>">Sub-entry on <%= day.date %></label>
+                  <select id="sub-<%= day.date %>" name="sub_<%= day.date %>" data-sub-select<%= day.beforeJoin ? ' disabled' : '' %>>
+                    <% subChoices.forEach(function (choice) { if (day.weeklyOff && choice[0] === 'half_day') return; %>
+                      <option value="<%= choice[0] %>"<%= day.subValue === choice[0] ? ' selected' : '' %>><%= choice[1] %></option>
+                    <% }) %>
+                  </select>
+                <% } %>
+              </div>
+            <% } %>
+          <% }) %>
+        <% }) %>
+      </div>
+    </section>
+
+    <aside class="card side-card">
+      <h2><%= monthText %> summary</h2>
+      <div class="mini-stats">
+        <div class="mini-stat"><b data-count="present"><%= t.present %></b><span>Present</span></div>
+        <div class="mini-stat"><b data-count="leave"><%= t.leave %></b><span>Leave</span></div>
+        <div class="mini-stat"><b data-count="half"><%= t.half %></b><span>Half days</span></div>
+        <div class="mini-stat"><b data-count="unmarked"><%= t.unmarked %></b><span>Not marked</span></div>
+      </div>
+      <p class="hint">Overtime: <strong><%= t.otDaysText %></strong> day(s). Weekly offs need no entry.</p>
+
+      <% if (canMark) { %>
+        <h3>Quick paint</h3>
+        <p class="hint">Pick an entry, then click days on the calendar. A sub-entry is added on top of the main entry and never replaces it.</p>
+        <p class="hint"><strong>Main entry</strong></p>
+        <div class="brushes">
+          <button class="brush" type="button" data-brush-main="present" aria-pressed="false"><i class="code code-present">P</i> Present <kbd>P</kbd></button>
+          <button class="brush" type="button" data-brush-main="leave" aria-pressed="false"><i class="code code-leave">L</i> Leave <kbd>L</kbd></button>
+          <button class="brush" type="button" data-brush-main="holiday" aria-pressed="false"><i class="code code-holiday">D</i> Paid holiday <kbd>D</kbd></button>
+          <button class="brush" type="button" data-brush-main="weekly_off" aria-pressed="false"><i class="code code-weekly-off">W</i> Weekly off <kbd>W</kbd></button>
+        </div>
+        <p class="hint"><strong>Sub-entry</strong> (added to the day's main entry)</p>
+        <div class="brushes">
+          <button class="brush" type="button" data-brush-sub="half_day" aria-pressed="false"><i class="code code-half">H</i> Half-day leave <kbd>H</kbd></button>
+          <button class="brush" type="button" data-brush-sub="ot_half" aria-pressed="false"><i class="code code-ot-half">OH</i> Overtime ½ day <kbd>O</kbd></button>
+          <button class="brush" type="button" data-brush-sub="ot_full" aria-pressed="false"><i class="code code-ot-full">OF</i> Overtime full day <kbd>F</kbd></button>
+          <button class="brush" type="button" data-brush-sub="" aria-pressed="false"><i class="code code-unmarked">−</i> Remove sub-entry <kbd>R</kbd></button>
+          <button class="brush" type="button" data-brush-clear aria-pressed="false"><i class="code code-unmarked">—</i> Clear the day <kbd>C</kbd></button>
+        </div>
+        <p class="hint" data-brush-note></p>
+        <div class="stack">
+          <button class="btn" type="button" data-fill-working="present">Fill unmarked working days as Present</button>
+          <button class="btn" type="button" data-clear-all>Clear the whole month</button>
+        </div>
+        <p class="hint" data-dirty-note hidden>You have unsaved changes.</p>
+        <div class="form-actions">
+          <% if (calendar.next) { %><button class="btn" type="submit" name="after" value="next">Save &amp; next employee</button><% } %>
+          <button class="btn btn-primary" type="submit">Save month</button>
+        </div>
+      <% } %>
+    </aside>
+  </div>
+</form>

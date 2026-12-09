@@ -1,0 +1,65 @@
+<section class="page-head">
+  <div>
+    <h1>Reports</h1>
+    <p class="muted">View on screen, print, or download as a spreadsheet (CSV).</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/reports?type=<%= type %>&amp;period=<%= period %>&amp;format=csv">Download CSV</a>
+    <form method="post" action="/reports/email" class="inline-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="type" value="<%= type %>">
+      <input type="hidden" name="period" value="<%= period %>">
+      <button class="btn" type="submit">E-mail this report</button>
+    </form>
+    <a class="btn" href="#" data-print>Print</a>
+  </div>
+</section>
+
+<nav class="tabs" aria-label="Report type">
+  <% types.forEach(function (item) { %>
+    <a class="tab<%= item.key === type ? ' is-active' : '' %>" href="/reports?type=<%= item.key %>"><%= item.label %></a>
+  <% }) %>
+</nav>
+
+<form method="get" action="/reports" class="search-form">
+  <input type="hidden" name="type" value="<%= type %>">
+  <label class="sr-only" for="period"><%= current.period === 'date' ? 'Date' : 'Month' %></label>
+  <input id="period" type="<%= current.period === 'date' ? 'date' : 'month' %>" name="period" value="<%= period %>" required>
+  <button class="btn btn-primary" type="submit">Show</button>
+</form>
+
+<section class="card">
+  <div class="card-head">
+    <h2><%= report.title %></h2>
+    <span class="muted"><%= report.rows.length %> row(s)</span>
+  </div>
+  <% if (report.summary) { %><p class="muted"><%= report.summary %></p><% } %>
+
+  <% if (report.rows.length === 0) { %>
+    <p class="empty muted">Nothing to report for this period.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <% report.columns.forEach(function (column) { %><th<%= column.num ? ' class="num"' : '' %>><%= column.label %></th><% }) %>
+          </tr>
+        </thead>
+        <tbody>
+          <% report.rows.forEach(function (row) { %>
+            <tr>
+              <% row.forEach(function (value, index) { %><td<%= report.columns[index].num ? ' class="num"' : '' %>><%= value %></td><% }) %>
+            </tr>
+          <% }) %>
+        </tbody>
+        <% if (report.totals) { %>
+          <tfoot>
+            <tr>
+              <% report.totals.forEach(function (value, index) { %><td<%= report.columns[index].num ? ' class="num"' : '' %>><%= value %></td><% }) %>
+            </tr>
+          </tfoot>
+        <% } %>
+      </table>
+    </div>
+  <% } %>
+</section>

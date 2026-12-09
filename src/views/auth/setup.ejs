@@ -1,0 +1,29 @@
+<div class="auth-wrap">
+  <div class="card auth-card">
+    <h1>Create the first Director</h1>
+    <p class="muted">This page works only once. The Director can add other users afterwards.</p>
+    <form method="post" action="/setup">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" minlength="3" maxlength="32" required autofocus>
+      </div>
+      <div class="field">
+        <label for="full_name">Full name</label>
+        <input id="full_name" name="full_name" autocomplete="name" maxlength="100" required>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" name="password" autocomplete="new-password" minlength="10" maxlength="200" required>
+        <span class="hint">At least 10 characters, not the same as the username.</span>
+      </div>
+      <div class="field">
+        <label for="password_confirm">Confirm password</label>
+        <input id="password_confirm" type="password" name="password_confirm" autocomplete="new-password" minlength="10" maxlength="200" required>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Create Director</button>
+      </div>
+    </form>
+  </div>
+</div>

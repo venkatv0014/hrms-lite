@@ -1,0 +1,38 @@
+<section class="page-head">
+  <h1>Audit log</h1>
+</section>
+
+<p class="muted">The latest 200 entries. The log is append-only and cannot be edited.</p>
+
+<% if (entries.length === 0) { %>
+  <div class="card empty">No activity recorded yet.</div>
+<% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>When (UTC)</th>
+          <th>User</th>
+          <th>Action</th>
+          <th>Entity</th>
+          <th>Detail</th>
+          <th>IP</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% entries.forEach(function (entry) { %>
+          <tr>
+            <td class="nowrap"><%= entry.at %></td>
+            <td><%= entry.username || '—' %></td>
+            <td class="nowrap"><%= entry.action %></td>
+            <td class="nowrap">
+              <% if (entry.entity) { %><%= entry.entity %><% if (entry.entity_id) { %> #<%= entry.entity_id %><% } %><% } else { %>—<% } %>
+            </td>
+            <td><%= entry.detail || '—' %></td>
+            <td class="muted nowrap"><%= entry.ip || '—' %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } %>

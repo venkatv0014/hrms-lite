@@ -1,0 +1,34 @@
+{
+  "name": "hrms-lite",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Local attendance and payroll app for a small firm",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "migrate": "node src/db/migrate.js",
+    "backup": "node scripts/backup.js",
+    "restore": "node scripts/restore.js",
+    "create-owner": "node scripts/create-owner.js",
+    "audit:deps": "node scripts/audit-deps.js"
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.5",
+    "@fastify/formbody": "9.0.1",
+    "@fastify/helmet": "13.2.0",
+    "@fastify/rate-limit": "11.2.1",
+    "@fastify/static": "10.1.10",
+    "@fastify/view": "12.0.1",
+    "better-sqlite3": "13.0.3",
+    "ejs": "7.0.2",
+    "fastify": "5.12.7",
+    "nodemailer": "10.3.1",
+    "pdfkit": "0.20.2"
+  }
+}

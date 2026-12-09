@@ -1,0 +1,106 @@
+<%
+  var c = review.counts;
+  var levelBadge = { error: 'badge-danger', warn: 'badge-warning', info: 'badge-muted' };
+%>
+<section class="page-head">
+  <div>
+    <div class="crumbs"><a href="/payroll">Payroll</a> <span>›</span> <a href="/payroll/<%= month %>"><%= monthText %></a> <span>›</span> <span>Review</span></div>
+    <h1>Payroll review · <%= monthText %></h1>
+    <p class="muted">Check every row, tick it off against your note registry, then approve the month. <%= payroll.finalized ? 'This month is finalized.' : '' %></p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/payroll/<%= month %>">Back to payroll</a>
+    <a class="btn" href="/reports?type=payroll&amp;period=<%= month %>&amp;format=csv">Download register (CSV)</a>
+    <a class="btn" href="#" data-print>Print</a>
+  </div>
+</section>
+
+<div class="stat-grid cols-4">
+  <div class="stat <%= c.notVerified === 0 ? 'stat-success' : 'stat-warning' %>"><p class="stat-label">Verified</p><p class="stat-value"><%= c.verified %> / <%= c.total %></p>
+    <p class="stat-note"><%= c.stale > 0 ? c.stale + ' changed after verifying' : (c.notVerified === 0 ? 'Ready to approve' : c.notVerified + ' left') %></p></div>
+  <div class="stat <%= c.errors > 0 ? 'stat-danger' : 'stat-success' %>"><p class="stat-label">Must fix</p><p class="stat-value"><%= c.errors %></p><p class="stat-note">block approval</p></div>
+  <div class="stat <%= c.warnings > 0 ? 'stat-warning' : 'stat-success' %>"><p class="stat-label">Warnings</p><p class="stat-value"><%= c.warnings %></p><p class="stat-note">need a reason to verify</p></div>
+  <div class="stat <%= review.duplicates.length > 0 ? 'stat-warning' : 'stat-success' %>"><p class="stat-label">Possible duplicates</p><p class="stat-value"><%= review.duplicates.length %></p><p class="stat-note">same name, mobile, PF or Aadhaar</p></div>
+</div>
+
+<% if (review.duplicates.length > 0) { %>
+  <div class="alert alert-warning" role="status">
+    <strong>Possible duplicate entries:</strong>
+    <ul>
+      <% review.duplicates.forEach(function (group) { %>
+        <li>Same <%= group.kind %>: <%= group.codes.map(function (code, i) { return code + ' (' + group.names[i] + ')'; }).join(' and ') %></li>
+      <% }) %>
+    </ul>
+  </div>
+<% } %>
+
+<% if (review.rows.length === 0) { %>
+  <div class="card empty">No employees are eligible for this month.</div>
+<% } else { %>
+  <form method="post" action="/payroll/<%= month %>/review/verify">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="table-wrap">
+      <table class="payroll-table">
+        <thead>
+          <tr>
+            <% if (canVerify) { %><th><span class="sr-only">Select</span></th><% } %>
+            <th>Employee</th>
+            <th class="num">Net pay</th>
+            <th>Checks</th>
+            <th>Status</th>
+            <th class="print-only">Registry ✓</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% review.rows.forEach(function (row) { %>
+            <tr<%= row.hasError ? ' class="row-negative"' : '' %>>
+              <% if (canVerify) { %>
+                <td><% if (!row.hasError && row.status !== 'verified') { %><input type="checkbox" name="verify_<%= row.employee.id %>" value="1" aria-label="Verify <%= row.employee.name %>"><% } %></td>
+              <% } %>
+              <td>
+                <a class="person-name" href="/payroll/<%= month %>/employee/<%= row.employee.id %>"><%= row.employee.name %></a>
+                <div class="muted"><%= row.employee.empCode %></div>
+              </td>
+              <td class="num"><strong><%= formatINR(row.result.netPaise) %></strong></td>
+              <td>
+                <% if (row.flags.length === 0) { %><span class="muted">No issues</span><% } %>
+                <% row.flags.forEach(function (item) { %>
+                  <div><span class="badge <%= levelBadge[item.level] %>"><%= item.level === 'error' ? 'Fix' : (item.level === 'warn' ? 'Check' : 'Info') %></span> <%= item.text %></div>
+                <% }) %>
+              </td>
+              <td>
+                <% if (row.status === 'verified') { %>
+                  <span class="badge badge-success">Verified</span>
+                  <div class="muted"><%= row.verification.full_name %> · <%= row.verification.verified_at.slice(0, 10) %><%= row.verification.note ? ' · ' + row.verification.note : '' %></div>
+                  <% if (canVerify) { %>
+                    <button class="btn btn-small" type="submit" formaction="/payroll/<%= month %>/review/clear" name="employee_id" value="<%= row.employee.id %>" formnovalidate>Remove tick</button>
+                  <% } %>
+                <% } else if (row.status === 'stale') { %>
+                  <span class="badge badge-warning">Changed since verified</span>
+                  <div class="muted">Was checked at a different net pay. Verify again.</div>
+                <% } else { %>
+                  <span class="badge badge-muted">Not verified</span>
+                <% } %>
+              </td>
+              <td class="print-only"><span class="tick-box"></span></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+
+    <% if (canVerify) { %>
+      <div class="sticky-bar">
+        <div class="field grow">
+          <label for="note" class="sr-only">Reason</label>
+          <input id="note" name="note" maxlength="200" placeholder="Reason (needed when a ticked row has a Check warning)">
+        </div>
+        <button class="btn" type="submit" name="verify_clean" value="1" formnovalidate>Verify all rows with no issues</button>
+        <button class="btn btn-primary" type="submit">Verify ticked rows</button>
+      </div>
+    <% } %>
+  </form>
+<% } %>
+
+<p class="hint">Checks run on every view: duplicate people, a second payslip, net pay far from last month (more than <%= review.netJumpPercent %>%), zero or negative pay,
+  unmarked days, and work on a weekly off or paid holiday that was not recorded as overtime.</p>
